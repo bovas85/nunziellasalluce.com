@@ -57,18 +57,10 @@
 
 /* stylelint-disable property-no-vendor-prefix, selector-class-pattern */
 .button--contact {
-  &.is-normalized {
-    -webkit-appearance: none;
-    appearance: none;
-    -webkit-text-fill-color: currentcolor;
-    color: $secondary;
-
-    &:disabled,
-    &.is-disabled {
-      color: $subtitle;
-      -webkit-text-fill-color: $subtitle;
-    }
-  }
+  -webkit-appearance: none;
+  appearance: none;
+  -webkit-text-fill-color: currentcolor;
+  color: $secondary;
 
   &:disabled,
   &.is-disabled {
@@ -76,6 +68,7 @@
     cursor: not-allowed;
     box-shadow: 0 0 0 1px $subtitle;
     color: $subtitle;
+    -webkit-text-fill-color: $subtitle;
   }
 }
 /* stylelint-enable property-no-vendor-prefix, selector-class-pattern */

@@ -16,20 +16,6 @@ vi.mock("vue-router", async (importOriginal) => {
   };
 });
 
-const mockRuntimeConfig = {
-  public: {
-    enableCarouselSwipeFix: true,
-  },
-};
-
-vi.mock("#app", async (importOriginal) => {
-  const original = await importOriginal<typeof import("#app")>();
-  return {
-    ...original,
-    useRuntimeConfig: vi.fn(() => mockRuntimeConfig),
-  };
-});
-
 describe("TheCarousel", () => {
   const mockImage = {
     id: 1,
@@ -80,7 +66,6 @@ describe("TheCarousel", () => {
 
   beforeEach(() => {
     vi.restoreAllMocks();
-    mockRuntimeConfig.public.enableCarouselSwipeFix = true;
   });
 
   it("renders the Swiper and SwiperSlide elements", () => {
@@ -161,35 +146,16 @@ describe("TheCarousel", () => {
     expect(mockPush).toHaveBeenCalledWith("/project-1");
   });
 
-  describe("enableCarouselSwipeFix feature flag", () => {
-    it("applies has-swipe-fix and disables lazyload/hover on cards when enabled", () => {
-      mockRuntimeConfig.public.enableCarouselSwipeFix = true;
+  describe("carousel swipe behavior", () => {
+    it("disables lazyload and hover on cards", () => {
       const wrapper = mount(TheCarousel, mountOptions);
-      const container = wrapper.find(".swiper-container");
-      expect(container.classes()).toContain("has-swipe-fix");
 
       const lazyImage = wrapper.findComponent({ name: "UILazyImage" });
       expect(lazyImage.props("hover")).toBe(false);
       expect(lazyImage.props("lazyload")).toBe(false);
     });
 
-    it("omits has-swipe-fix, keeps lazyload/hover enabled, and skips is-swiping when disabled", async () => {
-      mockRuntimeConfig.public.enableCarouselSwipeFix = false;
-      const wrapper = mount(TheCarousel, mountOptions);
-      const container = wrapper.find(".swiper-container");
-      expect(container.classes()).not.toContain("has-swipe-fix");
-
-      const lazyImage = wrapper.findComponent({ name: "UILazyImage" });
-      expect(lazyImage.props("hover")).toBe(true);
-      expect(lazyImage.props("lazyload")).toBe(true);
-
-      const swiper = wrapper.findComponent(Swiper);
-      await swiper.vm.$emit("sliderMove");
-      expect(container.classes()).not.toContain("is-swiping");
-    });
-
-    it("toggles is-swiping class during sliderMove and transitionEnd when enabled", async () => {
-      mockRuntimeConfig.public.enableCarouselSwipeFix = true;
+    it("toggles is-swiping class during sliderMove and transitionEnd", async () => {
       const wrapper = mount(TheCarousel, mountOptions);
       const container = wrapper.find(".swiper-container");
       const swiper = wrapper.findComponent(Swiper);
@@ -204,7 +170,6 @@ describe("TheCarousel", () => {
     });
 
     it("keeps is-swiping on touchEnd when swiper is animating, and removes on transitionEnd", async () => {
-      mockRuntimeConfig.public.enableCarouselSwipeFix = true;
       const wrapper = mount(TheCarousel, mountOptions);
       const container = wrapper.find(".swiper-container");
       const swiper = wrapper.findComponent(Swiper);
@@ -221,7 +186,6 @@ describe("TheCarousel", () => {
     });
 
     it("clears is-swiping on touchEnd immediately if swiper is not animating", async () => {
-      mockRuntimeConfig.public.enableCarouselSwipeFix = true;
       const wrapper = mount(TheCarousel, mountOptions);
       const container = wrapper.find(".swiper-container");
       const swiper = wrapper.findComponent(Swiper);
@@ -235,7 +199,6 @@ describe("TheCarousel", () => {
     });
 
     it("registers swiper.on event listeners directly on swiper instance", async () => {
-      mockRuntimeConfig.public.enableCarouselSwipeFix = true;
       const handlers: Record<string, (...args: unknown[]) => void> = {};
       const mockSwiper = {
         on: vi.fn((event: string, handler: (...args: unknown[]) => void) => {
