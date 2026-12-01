@@ -8,11 +8,6 @@ import PrivatePage from "./private.vue";
 // ---------------------------------------------------------------------------
 let mockProjects: unknown[] = [];
 let mockAuthData = { authenticated: false };
-let mockRuntimeConfig = {
-  public: {
-    ENABLE_PRIVATE_CASE_STUDY_ROUTE: true,
-  },
-};
 let mockQuery: Record<string, string> = {};
 
 // ---------------------------------------------------------------------------
@@ -95,7 +90,6 @@ vi.mock("#app", async (importOriginal) => {
   const actual = await importOriginal<typeof import("#app")>();
   return {
     ...actual,
-    useRuntimeConfig: vi.fn(() => mockRuntimeConfig),
     useAsyncData: vi
       .fn()
       .mockImplementation(
@@ -176,37 +170,10 @@ describe("private.vue", () => {
   beforeEach(() => {
     mockProjects = [];
     mockAuthData = { authenticated: false };
-    mockRuntimeConfig = {
-      public: {
-        ENABLE_PRIVATE_CASE_STUDY_ROUTE: true,
-      },
-    };
     mockQuery = {};
     scrollamaState.onStepEnter = null;
     scrollamaState.onStepExit = null;
     vi.clearAllMocks();
-  });
-
-  describe("Feature flag toggle (ENABLE_PRIVATE_CASE_STUDY_ROUTE)", () => {
-    it("renders UINotFound when ENABLE_PRIVATE_CASE_STUDY_ROUTE is false", async () => {
-      mockRuntimeConfig.public.ENABLE_PRIVATE_CASE_STUDY_ROUTE = false;
-      const wrapper = await mountSuspended(PrivatePage);
-
-      expect(wrapper.findComponent({ name: "UINotFound" }).exists()).toBe(true);
-      expect(
-        wrapper.findComponent({ name: "CaseStudyPasswordGate" }).exists(),
-      ).toBe(false);
-      expect(wrapper.find(".case-study.private").exists()).toBe(false);
-    });
-
-    it("renders password gate or case study when ENABLE_PRIVATE_CASE_STUDY_ROUTE is true", async () => {
-      mockRuntimeConfig.public.ENABLE_PRIVATE_CASE_STUDY_ROUTE = true;
-      const wrapper = await mountSuspended(PrivatePage);
-
-      expect(
-        wrapper.findComponent({ name: "CaseStudyPasswordGate" }).exists(),
-      ).toBe(true);
-    });
   });
 
   describe("Password Gate & Authentication Integration", () => {

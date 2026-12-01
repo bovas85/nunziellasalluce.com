@@ -1,13 +1,7 @@
 <script setup lang="ts">
 import Config from "@/assets/config";
-import { useRuntimeConfig } from "#app";
 import { useLocalStorage, useNetwork } from "@vueuse/core";
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
-
-const config = useRuntimeConfig();
-const enableNormalizeContactFormButton = computed(
-  () => config?.public?.enableNormalizeContactFormButton !== false,
-);
 
 const { isOnline } = useNetwork();
 
@@ -421,7 +415,6 @@ const sendForm = async () => {
             :disabled="disabled"
             :class="{
               'is-disabled': disabled,
-              'is-normalized': enableNormalizeContactFormButton,
             }"
             class="button button--contact"
             @click.prevent="sendForm()"

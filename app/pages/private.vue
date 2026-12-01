@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { useAsyncData, useRuntimeConfig } from "#app";
-import { useHead, useRequestEvent } from "#imports";
+import { useAsyncData } from "#app";
+import { useHead } from "#imports";
 import Config from "@/assets/config";
 import scrollama, {
   type ScrollamaInstance,
@@ -14,12 +14,7 @@ import type { Project, ProjectACF } from "~/types/acf";
 defineOptions({ name: "PrivateCaseStudyPage" });
 
 const route = useRoute();
-const runtimeConfig = useRuntimeConfig();
 const menuScrolled = useState("menuScrolled");
-
-const isRouteEnabled = computed(
-  () => runtimeConfig.public?.ENABLE_PRIVATE_CASE_STUDY_ROUTE !== false,
-);
 
 // Fetch all projects (to find private if published in WP and resolve prev/next navigation)
 const fetchFn =
@@ -175,22 +170,7 @@ const onUnlocked = async () => {
   }
 };
 
-if (!isRouteEnabled.value && import.meta.server) {
-  const event = useRequestEvent();
-  if (event) {
-    const { setResponseStatus } = await import("h3");
-    setResponseStatus(event, 404);
-  }
-}
-
 useHead(() => {
-  if (!isRouteEnabled.value) {
-    return {
-      title: "Page Not Found | Nunziella Salluce",
-      meta: [{ name: "robots", content: "noindex, nofollow" }],
-    };
-  }
-
   if (isGateActive.value) {
     const formattedTitle = projectTitle.value.replaceAll("-", " ");
     const capitalizedTitle = capitalizeEveryWord(formattedTitle);
@@ -258,7 +238,7 @@ useHead(() => {
 });
 
 onMounted(async () => {
-  if (import.meta.client && isRouteEnabled.value) {
+  if (import.meta.client) {
     if (!isGateActive.value) {
       animateHeader.value = true;
       await nextTick();
@@ -280,11 +260,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div v-if="!isRouteEnabled">
-    <UINotFound />
-  </div>
-
-  <div v-else-if="isGateActive" class="private-gate-wrapper">
+  <div v-if="isGateActive" class="private-gate-wrapper">
     <UICaseStudyPasswordGate
       :project-title="projectTitle"
       @unlocked="onUnlocked"

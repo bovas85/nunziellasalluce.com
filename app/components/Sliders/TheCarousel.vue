@@ -5,8 +5,7 @@ import "swiper/css/pagination";
 import { Navigation, Pagination } from "swiper/modules";
 import type { Swiper as SwiperType } from "swiper";
 import { Swiper, SwiperSlide } from "swiper/vue";
-import { useRuntimeConfig } from "#app";
-import { computed, nextTick, ref } from "vue";
+import { nextTick, ref } from "vue";
 import { useRouter } from "vue-router";
 import type { Project } from "~/types/acf";
 import { triggerLazySizes } from "~/utils/lazysizes";
@@ -15,11 +14,6 @@ const props = defineProps<{
   data: Project[];
   location?: string;
 }>();
-
-const config = useRuntimeConfig();
-const enableCarouselSwipeFix = computed(
-  () => config?.public?.enableCarouselSwipeFix !== false,
-);
 
 const router = useRouter();
 const swiperInstance = ref<SwiperType | null>(null);
@@ -35,28 +29,24 @@ const updateNavState = (swiper: SwiperType) => {
 };
 
 const onSliderMove = () => {
-  if (enableCarouselSwipeFix.value) {
-    isSwiping.value = true;
-  }
+  isSwiping.value = true;
 };
 
 const onTouchEnd = (swiper?: SwiperType) => {
   const activeSwiper = swiper || swiperInstance.value;
-  if (enableCarouselSwipeFix.value && !activeSwiper?.animating) {
+  if (!activeSwiper?.animating) {
     isSwiping.value = false;
   }
 };
 
 const onTransitionEnd = () => {
-  if (enableCarouselSwipeFix.value) {
-    isSwiping.value = false;
-  }
+  isSwiping.value = false;
 };
 
 const onSwiper = (swiper: SwiperType) => {
   swiperInstance.value = swiper;
   updateNavState(swiper);
-  if (enableCarouselSwipeFix.value && typeof swiper?.on === "function") {
+  if (typeof swiper?.on === "function") {
     swiper.on("sliderMove", onSliderMove);
     swiper.on("touchEnd", onTouchEnd);
     swiper.on("transitionEnd", onTransitionEnd);
@@ -126,8 +116,7 @@ const swiperOptions = {
     <div
       class="swiper-container"
       :class="{
-        'has-swipe-fix': enableCarouselSwipeFix,
-        'is-swiping': enableCarouselSwipeFix && isSwiping,
+        'is-swiping': isSwiping,
       }"
     >
       <Swiper
@@ -151,8 +140,8 @@ const swiperOptions = {
           >
             <UILazyImage
               class="image"
-              :hover="!enableCarouselSwipeFix"
-              :lazyload="!enableCarouselSwipeFix"
+              :hover="false"
+              :lazyload="false"
               :image="item.acf.hero.desktop_bg"
               type="case_study"
               :title="item.acf.hero.title"
@@ -283,62 +272,60 @@ const swiperOptions = {
     transition: opacity 0.3s ease-in-out;
   }
 
-  &.has-swipe-fix {
-    :deep(.swiper-slide-item) {
-      @media (hover: none), (pointer: coarse), (width <= 1007px) {
-        .text-section {
-          .subtitle {
+  :deep(.swiper-slide-item) {
+    @media (hover: none), (pointer: coarse), (width <= 1007px) {
+      .text-section {
+        .subtitle {
+          opacity: 1 !important;
+          transform: none !important;
+          transition: none !important;
+
+          &--show {
             opacity: 1 !important;
             transform: none !important;
             transition: none !important;
-
-            &--show {
-              opacity: 1 !important;
-              transform: none !important;
-              transition: none !important;
-              box-shadow: 0 0 0 1px white !important;
-              font-weight: 300 !important;
-            }
+            box-shadow: 0 0 0 1px white !important;
+            font-weight: 300 !important;
           }
+        }
+      }
+
+      &:hover {
+        .text-section .subtitle {
+          opacity: 1 !important;
+          transform: none !important;
+          transition: none !important;
+        }
+      }
+
+      img {
+        transform: none !important;
+        transition: none !important;
+
+        &:hover {
+          transform: none !important;
+          z-index: 0 !important;
+        }
+      }
+    }
+  }
+
+  &.is-swiping {
+    :deep(.swiper-slide-item) {
+      @media only screen and (width >= 1008px) and (hover: hover) and (pointer: fine) {
+        pointer-events: none !important;
+
+        .text-section .subtitle,
+        .text-section .subtitle--show,
+        img {
+          transition: none !important;
         }
 
         &:hover {
           .text-section .subtitle {
-            opacity: 1 !important;
-            transform: none !important;
+            opacity: 0 !important;
+            transform: translateY(500%) !important;
             transition: none !important;
-          }
-        }
-
-        img {
-          transform: none !important;
-          transition: none !important;
-
-          &:hover {
-            transform: none !important;
-            z-index: 0 !important;
-          }
-        }
-      }
-    }
-
-    &.is-swiping {
-      :deep(.swiper-slide-item) {
-        @media only screen and (width >= 1008px) and (hover: hover) and (pointer: fine) {
-          pointer-events: none !important;
-
-          .text-section .subtitle,
-          .text-section .subtitle--show,
-          img {
-            transition: none !important;
-          }
-
-          &:hover {
-            .text-section .subtitle {
-              opacity: 0 !important;
-              transform: translateY(500%) !important;
-              transition: none !important;
-            }
           }
         }
       }

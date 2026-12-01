@@ -52,7 +52,7 @@
       "route": "/private",
       "feature": "Private case study route",
       "source": "app/pages/private.vue",
-      "reach": "Navigate to /private (requires ENABLE_PRIVATE_CASE_STUDY_ROUTE !== false; shows password gate unless authenticated via login).",
+      "reach": "Navigate to /private (shows password gate unless authenticated via login).",
       "actions": [
         "Unlock via /api/verify-access",
         "View private case study content"

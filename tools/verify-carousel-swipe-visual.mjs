@@ -90,7 +90,6 @@ async function startNuxtServer() {
       env: {
         ...process.env,
         NITRO_PRESET: "node-server",
-        ENABLE_CAROUSEL_SWIPE_FIX: "true",
       },
       stdio: "inherit",
     });
@@ -105,7 +104,6 @@ async function startNuxtServer() {
       PORT: String(port),
       NITRO_PORT: String(port),
       HOST: "127.0.0.1",
-      ENABLE_CAROUSEL_SWIPE_FIX: "true",
     },
     stdio: "pipe",
   });
