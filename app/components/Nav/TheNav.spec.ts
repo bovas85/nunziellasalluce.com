@@ -3,23 +3,9 @@ import { mountSuspended } from "@nuxt/test-utils/runtime";
 import { nextTick, reactive } from "vue";
 import TheNav from "./TheNav.vue";
 
-const mockRuntimeConfig = {
-  public: {
-    enableDesktopBurgerMenu: true,
-  },
-};
-
 const mockRoute = reactive({
   path: "/",
   hash: "",
-});
-
-vi.mock("#app", async (importOriginal) => {
-  const original = await importOriginal<typeof import("#app")>();
-  return {
-    ...original,
-    useRuntimeConfig: vi.fn(() => mockRuntimeConfig),
-  };
 });
 
 vi.mock("vue-router", async (importOriginal) => {
@@ -32,7 +18,6 @@ vi.mock("vue-router", async (importOriginal) => {
 
 describe("TheNav", () => {
   beforeEach(() => {
-    mockRuntimeConfig.public.enableDesktopBurgerMenu = true;
     mockRoute.path = "/";
     mockRoute.hash = "";
     useState("navOpen", () => false).value = false;
@@ -42,7 +27,7 @@ describe("TheNav", () => {
     document.documentElement.style.overflow = "visible";
   });
 
-  it("renders desktop burger toggle and omits horizontal desktop menu when enableDesktopBurgerMenu is true", async () => {
+  it("renders desktop burger toggle and omits horizontal desktop menu", async () => {
     const wrapper = await mountSuspended(TheNav, {
       global: {
         stubs: {
@@ -53,7 +38,6 @@ describe("TheNav", () => {
 
     const toggle = wrapper.find(".nav-mobile-toggle");
     expect(toggle.exists()).toBe(true);
-    expect(toggle.classes()).toContain("is-desktop-enabled");
     expect(toggle.attributes("aria-expanded")).toBe("false");
 
     expect(wrapper.find(".nav-desktop").exists()).toBe(false);
@@ -114,28 +98,6 @@ describe("TheNav", () => {
     expect(useState("menuScrolled").value).toBe(false);
     expect(useState("menuScrolledDone").value).toBe(false);
     expect(document.body.style.overflow).toBe("visible");
-  });
-
-  it("falls back to horizontal desktop menu when enableDesktopBurgerMenu is false", async () => {
-    mockRuntimeConfig.public.enableDesktopBurgerMenu = false;
-
-    const wrapper = await mountSuspended(TheNav, {
-      global: {
-        stubs: {
-          teleport: true,
-        },
-      },
-    });
-
-    const toggle = wrapper.find(".nav-mobile-toggle");
-    expect(toggle.exists()).toBe(true);
-    expect(toggle.classes()).not.toContain("is-desktop-enabled");
-
-    expect(wrapper.find(".nav-desktop").exists()).toBe(true);
-
-    const modalContainer = wrapper.find(".modal-container");
-    expect(modalContainer.exists()).toBe(true);
-    expect(modalContainer.classes()).toContain("is-hidden-desktop");
   });
 
   it("applies scrolled and done classes after scrolling past 150px and resets at top", async () => {

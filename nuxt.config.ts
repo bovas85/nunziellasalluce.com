@@ -112,13 +112,6 @@ export default defineNuxtConfig({
     caseStudyPassword: process.env.CASE_STUDY_PASSWORD || "",
     discordWebhookUrl: process.env.DISCORD_WEBHOOK_URL || "",
     public: {
-      enableCvLivePreview: process.env.ENABLE_CV_LIVE_PREVIEW !== "false",
-      enableDesktopBurgerMenu:
-        process.env.ENABLE_DESKTOP_BURGER_MENU !== "false",
-      enableAboutBgQualityFix:
-        process.env.ENABLE_ABOUT_BG_QUALITY_FIX !== undefined
-          ? process.env.ENABLE_ABOUT_BG_QUALITY_FIX !== "false"
-          : process.env.ENABLE_PREVENT_PIXELATED_LOW_QUALITY !== "false",
       protectedCaseStudies: process.env.PROTECTED_CASE_STUDIES || "",
     },
   },

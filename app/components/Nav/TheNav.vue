@@ -1,14 +1,9 @@
 <script setup lang="ts">
-import { useRuntimeConfig } from "#app";
 import { useWindowScroll, watchThrottled } from "@vueuse/core";
-import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { onBeforeUnmount, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 
 const route = useRoute();
-const runtimeConfig = useRuntimeConfig();
-const enableDesktopBurgerMenu = computed(
-  () => runtimeConfig.public?.enableDesktopBurgerMenu !== false,
-);
 const animating = ref(false);
 
 // State replacements for Vuex
@@ -137,22 +132,15 @@ onBeforeUnmount(() => {
 
         <NavTheNavMobileToggle
           class="nav-mobile-toggle"
-          :class="{ 'is-desktop-enabled': enableDesktopBurgerMenu }"
           :nav-open="navOpen"
           :menu-scrolled="menuScrolled"
           @toggle="toggleMenu"
         />
-
-        <NavTheNavDesktop v-if="!enableDesktopBurgerMenu" class="nav-desktop" />
       </nav>
     </div>
 
     <ClientOnly>
-      <div
-        style="z-index: 9999"
-        class="modal-container"
-        :class="{ 'is-hidden-desktop': !enableDesktopBurgerMenu }"
-      >
+      <div style="z-index: 9999" class="modal-container">
         <NavTheMenuMobile
           :menu-items="menuItems"
           :nav-open="navOpen"
@@ -196,26 +184,6 @@ onBeforeUnmount(() => {
     height: 100%;
     justify-content: space-between;
     align-items: center;
-
-    .nav-mobile-toggle {
-      @include media(lg) {
-        display: none !important;
-      }
-
-      &.is-desktop-enabled {
-        @include media(lg) {
-          display: inline-flex !important;
-        }
-      }
-    }
-
-    .nav-desktop {
-      display: none !important;
-
-      @include media(lg) {
-        display: block !important;
-      }
-    }
 
     .logo {
       position: relative;
