@@ -72,7 +72,7 @@ export function getHealthReport(): HealthReport {
   };
 }
 
-function escapeHtml(str: string): string {
+export function escapeHtml(str: string): string {
   return str
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
@@ -282,10 +282,17 @@ export function renderHealthHtml(report: HealthReport): string {
 
   const rawJson = escapeHtml(JSON.stringify(report, null, 2));
 
-  return STATIC_HEALTH_HTML_SHELL.replaceAll("{{COMMIT_LINK}}", commitLink)
-    .replaceAll("{{COMMIT_MESSAGE}}", escapeHtml(report.commit.message))
-    .replaceAll("{{COMMITTED_AT}}", escapeHtml(report.commit.committedAt))
-    .replaceAll("{{DEPLOYED_AT}}", escapeHtml(report.deploy.deployedAt))
-    .replaceAll("{{ENVIRONMENT}}", escapeHtml(report.deploy.environment))
-    .replaceAll("{{RAW_JSON}}", rawJson);
+  const replacements: Record<string, string> = {
+    "{{COMMIT_LINK}}": commitLink,
+    "{{COMMIT_MESSAGE}}": escapeHtml(report.commit.message),
+    "{{COMMITTED_AT}}": escapeHtml(report.commit.committedAt),
+    "{{DEPLOYED_AT}}": escapeHtml(report.deploy.deployedAt),
+    "{{ENVIRONMENT}}": escapeHtml(report.deploy.environment),
+    "{{RAW_JSON}}": rawJson,
+  };
+
+  return STATIC_HEALTH_HTML_SHELL.replace(
+    /\{\{(COMMIT_LINK|COMMIT_MESSAGE|COMMITTED_AT|DEPLOYED_AT|ENVIRONMENT|RAW_JSON)\}\}/g,
+    (token) => replacements[token] ?? token,
+  );
 }

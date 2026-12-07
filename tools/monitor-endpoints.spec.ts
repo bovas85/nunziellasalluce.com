@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import * as fc from "fast-check";
 import {
   DEFAULT_TARGETS,
   parseArgs,
+  parseIntWithMin,
   probeOnce,
   probeWithRetries,
   runMonitor,
@@ -295,5 +297,61 @@ describe("monitor-endpoints", () => {
       },
     ]);
     expect(sent).toBe(false);
+  });
+
+  describe("property-based argument parsing and JSON schema validators", () => {
+    it("parseIntWithMin never returns values below min when fallback >= min", () => {
+      fc.assert(
+        fc.property(
+          fc.anything(),
+          fc.integer({ min: 1, max: 10000 }),
+          fc.integer({ min: 0, max: 100 }),
+          (raw, fallbackOffset, min) => {
+            const fallback = min + fallbackOffset;
+            const parsed = parseIntWithMin(raw, fallback, min);
+            expect(Number.isInteger(parsed)).toBe(true);
+            expect(parsed).toBeGreaterThanOrEqual(min);
+          },
+        ),
+        { numRuns: 150 },
+      );
+    });
+
+    it("DEFAULT_TARGETS validateJson rejects malformed payloads across randomized inputs", () => {
+      const healthTarget = DEFAULT_TARGETS.find(
+        (t) => t.id === "nunziellasalluce-health",
+      )!;
+      const wpBikeTarget = DEFAULT_TARGETS.find((t) => t.id === "wp-bike")!;
+      const cf7Target = DEFAULT_TARGETS.find(
+        (t) => t.id === "wp-nunziella-cf7",
+      )!;
+
+      fc.assert(
+        fc.property(fc.anything(), (payload) => {
+          const healthErr = healthTarget.validateJson(payload);
+          const isValidHealth =
+            Boolean(payload) &&
+            typeof payload === "object" &&
+            (payload as { ok?: unknown }).ok === true &&
+            (payload as { status?: unknown }).status === "healthy";
+          expect(healthErr === null).toBe(isValidHealth);
+
+          const bikeErr = wpBikeTarget.validateJson(payload);
+          const isValidBike =
+            Boolean(payload) &&
+            typeof payload === "object" &&
+            Array.isArray((payload as { namespaces?: unknown }).namespaces);
+          expect(bikeErr === null).toBe(isValidBike);
+
+          const cf7Err = cf7Target.validateJson(payload);
+          const isValidCf7 =
+            Boolean(payload) &&
+            typeof payload === "object" &&
+            !Array.isArray(payload);
+          expect(cf7Err === null).toBe(isValidCf7);
+        }),
+        { numRuns: 150 },
+      );
+    });
   });
 });

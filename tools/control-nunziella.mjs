@@ -183,7 +183,7 @@ function writeCookiesStore(store) {
   fs.writeFileSync(COOKIES_PATH, JSON.stringify(store, null, 2));
 }
 
-function normalizeOrigin(origin) {
+export function normalizeOrigin(origin) {
   return String(origin || DEFAULT_LOCAL_ORIGIN).replace(/\/$/, "");
 }
 

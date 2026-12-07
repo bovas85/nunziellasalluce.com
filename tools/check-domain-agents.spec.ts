@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import * as fc from "fast-check";
 import { describe, expect, it, vi } from "vitest";
 import {
   discoverDomainAgents,
@@ -146,5 +147,68 @@ describe("Domain Agent router and scenarios", () => {
       fs.rmSync(tmpRoot, { recursive: true, force: true });
     }
     expect(logs.length).toBeGreaterThan(0);
+  });
+
+  describe("property-based glob matching and frontmatter state parsing", () => {
+    it("globMatches normalizes leading ./ and matches directory prefix globs", () => {
+      const segArb = fc.stringMatching(/^[a-z0-9_-]{1,12}$/);
+
+      fc.assert(
+        fc.property(segArb, segArb, (dir, file) => {
+          const relPath = `${dir}/${file}.ts`;
+          const globPattern = `${dir}/**`;
+
+          expect(globMatches(globPattern, relPath)).toBe(true);
+          expect(globMatches(`./${globPattern}`, relPath)).toBe(true);
+          expect(globMatches(globPattern, `./${relPath}`)).toBe(true);
+          expect(globMatches(globPattern, dir)).toBe(true);
+          expect(globMatches(relPath, relPath)).toBe(true);
+        }),
+        { numRuns: 100 },
+      );
+    });
+
+    it("parseFrontmatter safely parses arbitrary text and round-trips valid frontmatter blocks", () => {
+      fc.assert(
+        fc.property(fc.string(), (arbitraryMd) => {
+          const parsed = parseFrontmatter(arbitraryMd);
+          expect(Array.isArray(parsed.owns)).toBe(true);
+          expect(typeof parsed.model).toBe("string");
+          expect(typeof parsed.access).toBe("string");
+          expect(typeof parsed.job).toBe("string");
+        }),
+        { numRuns: 100 },
+      );
+
+      const safeWordArb = fc.stringMatching(/^[a-z0-9][a-z0-9.-]{0,14}$/);
+      const globArb = fc.stringMatching(/^[a-z0-9_-]{1,10}\/\*\*$/);
+
+      fc.assert(
+        fc.property(
+          fc.array(globArb, { minLength: 1, maxLength: 4 }),
+          safeWordArb,
+          fc.constantFrom("read-only", "read-write"),
+          safeWordArb,
+          (owns, model, access, job) => {
+            const md = [
+              "---",
+              "owns:",
+              ...owns.map((g) => `  - ${g}`),
+              `model: ${model}`,
+              `access: ${access}`,
+              "---",
+              job,
+            ].join("\n");
+
+            const parsed = parseFrontmatter(md);
+            expect(parsed.owns).toEqual(owns);
+            expect(parsed.model).toBe(model);
+            expect(parsed.access).toBe(access);
+            expect(parsed.job).toBe(job);
+          },
+        ),
+        { numRuns: 80 },
+      );
+    });
   });
 });

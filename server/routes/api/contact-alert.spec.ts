@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as fc from "fast-check";
 import type { H3Event } from "h3";
-import alertHandler from "./contact-alert.post";
+import alertHandler, {
+  ALLOWED_CF7_STATUSES,
+  sanitizeCf7Status,
+  sanitizeNonNegativeInt,
+  sanitizeText,
+} from "./contact-alert.post";
 
 let mockBody: unknown = {};
 let responseStatus: number | undefined;
@@ -129,5 +135,75 @@ describe("POST /api/contact-alert", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const body = String(fetchMock.mock.calls[0][1]?.body || "");
     expect(body).toContain("Contact Form Latency Spike (6400ms)");
+  });
+});
+
+describe("contact-alert input sanitization properties", () => {
+  it("sanitizeCf7Status always yields an allowed status and is idempotent", () => {
+    fc.assert(
+      fc.property(fc.anything(), (input) => {
+        const result = sanitizeCf7Status(input);
+        expect(ALLOWED_CF7_STATUSES.has(result)).toBe(true);
+        expect(sanitizeCf7Status(result)).toBe(result);
+      }),
+      { numRuns: 200 },
+    );
+  });
+
+  it("sanitizeCf7Status preserves allowed statuses under arbitrary whitespace and casing", () => {
+    const allowedList = Array.from(ALLOWED_CF7_STATUSES);
+    fc.assert(
+      fc.property(
+        fc.constantFrom(...allowedList),
+        fc.stringMatching(/^[ \t\n\r]*$/),
+        fc.stringMatching(/^[ \t\n\r]*$/),
+        fc.boolean(),
+        (status, prefixWs, suffixWs, upper) => {
+          const formatted = `${prefixWs}${upper ? status.toUpperCase() : status}${suffixWs}`;
+          expect(sanitizeCf7Status(formatted)).toBe(status);
+        },
+      ),
+      { numRuns: 100 },
+    );
+  });
+
+  it("sanitizeText enforces maxLen, ignores blank or non-string inputs, and is idempotent within bounds", () => {
+    fc.assert(
+      fc.property(
+        fc.anything(),
+        fc.integer({ min: 1, max: 500 }),
+        (input, maxLen) => {
+          const result = sanitizeText(input, maxLen);
+          if (typeof input !== "string" || input.trim() === "") {
+            expect(result).toBeUndefined();
+            return;
+          }
+          expect(result).toBeDefined();
+          expect(result!.length).toBeGreaterThan(0);
+          expect(result!.length).toBeLessThanOrEqual(maxLen);
+          expect(result).toBe(input.trim().slice(0, maxLen));
+          if (input.trim().length <= maxLen) {
+            expect(sanitizeText(result, maxLen)).toBe(result);
+          }
+        },
+      ),
+      { numRuns: 200 },
+    );
+  });
+
+  it("sanitizeNonNegativeInt returns rounded non-negative integers or undefined", () => {
+    fc.assert(
+      fc.property(fc.anything(), (input) => {
+        const result = sanitizeNonNegativeInt(input);
+        if (typeof input === "number" && Number.isFinite(input) && input >= 0) {
+          expect(Number.isInteger(result)).toBe(true);
+          expect(result).toBeGreaterThanOrEqual(0);
+          expect(sanitizeNonNegativeInt(result)).toBe(result);
+        } else {
+          expect(result).toBeUndefined();
+        }
+      }),
+      { numRuns: 200 },
+    );
   });
 });

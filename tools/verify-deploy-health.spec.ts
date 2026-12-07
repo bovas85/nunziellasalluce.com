@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import * as fc from "fast-check";
 import {
   DEFAULT_USER_AGENT,
   fetchHealth,
@@ -374,5 +375,68 @@ describe("verify-deploy-health", () => {
       probedUrls.every((url) => url === "https://nunziellasalluce.com"),
     ).toBe(true);
     expect(notifyMock).toHaveBeenCalledTimes(1);
+  });
+
+  describe("property-based URL normalization and challenge detection", () => {
+    it("parseArgs normalizes trailing slashes on --url and --fallback-url", () => {
+      fc.assert(
+        fc.property(
+          fc.webUrl().map((u) => u.replace(/\/+$/, "")),
+          fc.webUrl().map((u) => u.replace(/\/+$/, "")),
+          fc.stringMatching(/^[0-9a-f]{7,40}$/),
+          fc.integer({ min: 1, max: 600 }),
+          fc.boolean(),
+          (url, fallback, sha, timeout, addSlash) => {
+            const parsed = parseArgs([
+              "--url",
+              addSlash ? `${url}/` : url,
+              "--fallback-url",
+              addSlash ? `${fallback}/` : fallback,
+              "--expected-sha",
+              sha,
+              "--timeout",
+              String(timeout),
+            ]);
+            expect(parsed.url).toBe(url);
+            expect(parsed.fallbackUrl).toBe(fallback);
+            expect(parsed.expectedSha).toBe(sha);
+            expect(parsed.timeoutSeconds).toBe(timeout);
+          },
+        ),
+        { numRuns: 80 },
+      );
+    });
+
+    it("isCloudflareChallenge only triggers on HTTP 403 with challenge header or interstitial title", () => {
+      fc.assert(
+        fc.property(
+          fc.integer({ min: 100, max: 599 }).filter((s) => s !== 403),
+          fc.string(),
+          (status, body) => {
+            const res = {
+              status,
+              headers: new Headers({ "cf-mitigated": "challenge" }),
+            };
+            expect(isCloudflareChallenge(res, body)).toBe(false);
+          },
+        ),
+        { numRuns: 80 },
+      );
+
+      fc.assert(
+        fc.property(
+          fc.constantFrom("challenge", "CHALLENGE", "Challenge"),
+          fc.string(),
+          (headerVal, body) => {
+            const res = {
+              status: 403,
+              headers: new Headers({ "cf-mitigated": headerVal }),
+            };
+            expect(isCloudflareChallenge(res, body)).toBe(true);
+          },
+        ),
+        { numRuns: 30 },
+      );
+    });
   });
 });

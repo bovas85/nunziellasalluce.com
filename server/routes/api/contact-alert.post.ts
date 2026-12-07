@@ -13,7 +13,7 @@ export interface ContactAlertBody {
   detail?: unknown;
 }
 
-const ALLOWED_CF7_STATUSES = new Set([
+export const ALLOWED_CF7_STATUSES = new Set([
   "mail_sent",
   "mail_failed",
   "spam",
@@ -24,19 +24,22 @@ const ALLOWED_CF7_STATUSES = new Set([
   "unknown",
 ]);
 
-function sanitizeCf7Status(value: unknown): string {
+export function sanitizeCf7Status(value: unknown): string {
   if (typeof value !== "string") return "unknown";
   const normalized = value.trim().toLowerCase();
   return ALLOWED_CF7_STATUSES.has(normalized) ? normalized : "unknown";
 }
 
-function sanitizeText(value: unknown, maxLen: number): string | undefined {
+export function sanitizeText(
+  value: unknown,
+  maxLen: number,
+): string | undefined {
   if (typeof value !== "string") return undefined;
   const trimmed = value.trim();
   return trimmed ? trimmed.slice(0, maxLen) : undefined;
 }
 
-function sanitizeNonNegativeInt(value: unknown): number | undefined {
+export function sanitizeNonNegativeInt(value: unknown): number | undefined {
   if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
     return undefined;
   }

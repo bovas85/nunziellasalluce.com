@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { mountSuspended } from "@nuxt/test-utils/runtime";
 import { ref } from "vue";
+import * as fc from "fast-check";
 import WorkPage from "./[work].vue";
 
 // ---------------------------------------------------------------------------
@@ -369,6 +370,74 @@ describe("[work].vue — data fetch", () => {
     expect(wrapper.find("[data-testid='password-gate']").exists()).toBe(false);
     expect(wrapper.findComponent({ name: "SectionsWorkHero" }).exists()).toBe(
       true,
+    );
+  });
+
+  it("normalizes protectedCaseStudies CSV lists regardless of casing, whitespace, or empty entries", async () => {
+    const slugArb = fc.stringMatching(/^[a-z0-9][a-z0-9-]{1,16}$/);
+    const wsArb = fc.stringMatching(/^[ \t]{0,3}$/);
+
+    await fc.assert(
+      fc.asyncProperty(
+        slugArb,
+        fc.array(slugArb, { minLength: 0, maxLength: 3 }),
+        wsArb,
+        wsArb,
+        fc.boolean(),
+        async (targetSlug, extraSlugs, leadWs, trailWs, upperTarget) => {
+          mockProjects = [makeSecondProject(targetSlug, 1)];
+          mockSlug = targetSlug;
+          mockAuthData = { authenticated: false };
+
+          const renderedTarget = upperTarget
+            ? targetSlug.toUpperCase()
+            : targetSlug;
+          mockRuntimeConfig.public.protectedCaseStudies = [
+            "",
+            ...extraSlugs,
+            `${leadWs}${renderedTarget}${trailWs}`,
+            "   ",
+          ].join(",");
+
+          const wrapper = await mountSuspended(WorkPage);
+          expect(wrapper.find("[data-testid='password-gate']").exists()).toBe(
+            true,
+          );
+          wrapper.unmount();
+        },
+      ),
+      { numRuns: 10 },
+    );
+  });
+
+  it("resolves circular previous and next project links for arbitrary published project lists", async () => {
+    const slugArb = fc.stringMatching(/^[a-z][a-z0-9-]{1,14}$/);
+
+    await fc.assert(
+      fc.asyncProperty(
+        fc.uniqueArray(slugArb, { minLength: 2, maxLength: 6 }),
+        fc.nat(),
+        async (slugs, rawIdx) => {
+          const idx = rawIdx % slugs.length;
+          mockRuntimeConfig.public.protectedCaseStudies = "";
+          mockAuthData = { authenticated: false };
+          mockProjects = slugs.map((slug, i) => makeSecondProject(slug, i + 1));
+          mockSlug = slugs[idx]!;
+
+          const wrapper = await mountSuspended(WorkPage);
+          const expectedPrev = slugs[(idx - 1 + slugs.length) % slugs.length]!;
+          const expectedNext = slugs[(idx + 1) % slugs.length]!;
+
+          expect(wrapper.find("a.previous").attributes("href")).toBe(
+            `/${expectedPrev}`,
+          );
+          expect(wrapper.find("a.next").attributes("href")).toBe(
+            `/${expectedNext}`,
+          );
+          wrapper.unmount();
+        },
+      ),
+      { numRuns: 10 },
     );
   });
 });

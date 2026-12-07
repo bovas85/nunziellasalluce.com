@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { mount } from "@vue/test-utils";
 import { ref } from "vue";
+import * as fc from "fast-check";
 import TheContactForm from "./TheContactForm.vue";
 
 const mockIsOnline = ref(true);
@@ -308,5 +309,157 @@ describe("TheContactForm", () => {
     expect(wrapper.find('input[id="name"]').classes()).toContain("is-danger");
     expect(wrapper.find('input[id="email"]').classes()).toContain("is-danger");
     expect(mockFetch).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
+  describe("property-based validation and state-parsing invariants", () => {
+    it("safely parses arbitrary or corrupted localStorage contactFormData without throwing", () => {
+      fc.assert(
+        fc.property(fc.string(), (rawStored) => {
+          localStorage.setItem("contactFormData", rawStored);
+          const wrapper = mount(TheContactForm, mountOptions);
+
+          const nameInput = wrapper.find('input[id="name"]')
+            .element as HTMLInputElement;
+          const emailInput = wrapper.find('input[id="email"]')
+            .element as HTMLInputElement;
+          const messageInput = wrapper.find("textarea#message")
+            .element as HTMLTextAreaElement;
+          const checkbox = wrapper.find('input[id="check1"]')
+            .element as HTMLInputElement;
+
+          expect(typeof nameInput.value).toBe("string");
+          expect(typeof emailInput.value).toBe("string");
+          expect(typeof messageInput.value).toBe("string");
+          expect(typeof checkbox.checked).toBe("boolean");
+
+          wrapper.unmount();
+        }),
+        { numRuns: 25 },
+      );
+    });
+
+    it("restores valid string/boolean draft fields and coerces mismatched field types to safe defaults", async () => {
+      const singleLineStrArb = fc
+        .string({ maxLength: 40 })
+        .map((s) => s.replace(/[\r\n]/g, ""));
+      const nonStringArb = fc.oneof(
+        fc.integer(),
+        fc.boolean(),
+        fc.constant(null),
+        fc.array(fc.string({ maxLength: 8 }), { maxLength: 3 }),
+        fc.dictionary(fc.string({ maxLength: 6 }), fc.integer()),
+      );
+
+      await fc.assert(
+        fc.asyncProperty(
+          fc.record({
+            yourName: fc.oneof(singleLineStrArb, nonStringArb),
+            yourEmail: fc.oneof(
+              singleLineStrArb.map((s) => s.trim()),
+              nonStringArb,
+            ),
+            yourMessage: fc.oneof(
+              fc.string({ maxLength: 60 }).map((s) => s.replace(/\r/g, "")),
+              nonStringArb,
+            ),
+            youAgree: fc.anything(),
+          }),
+          async (draft) => {
+            localStorage.setItem("contactFormData", JSON.stringify(draft));
+            const wrapper = mount(TheContactForm, mountOptions);
+            await wrapper.vm.$nextTick();
+
+            const nameEl = wrapper.find('input[id="name"]')
+              .element as HTMLInputElement;
+            const emailEl = wrapper.find('input[id="email"]')
+              .element as HTMLInputElement;
+            const msgEl = wrapper.find("textarea#message")
+              .element as HTMLTextAreaElement;
+            const checkEl = wrapper.find('input[id="check1"]')
+              .element as HTMLInputElement;
+
+            expect(nameEl.value).toBe(
+              typeof draft.yourName === "string" ? draft.yourName : "",
+            );
+            expect(emailEl.value).toBe(
+              typeof draft.yourEmail === "string" ? draft.yourEmail : "",
+            );
+            expect(msgEl.value).toBe(
+              typeof draft.yourMessage === "string" ? draft.yourMessage : "",
+            );
+            expect(checkEl.checked).toBe(
+              typeof draft.youAgree === "boolean" ? draft.youAgree : false,
+            );
+
+            wrapper.unmount();
+          },
+        ),
+        { numRuns: 30 },
+      );
+    });
+
+    it("accepts any valid trimmed email + non-empty name and rejects whitespace-only names or malformed emails", async () => {
+      const localPartArb = fc.stringMatching(/^[a-z0-9._+-]{1,12}$/);
+      const domainArb = fc.stringMatching(/^[a-z0-9-]{1,10}$/);
+      const tldArb = fc.stringMatching(/^[a-z]{2,6}$/);
+      const wsArb = fc.stringMatching(/^[ \t]{0,3}$/);
+
+      await fc.assert(
+        fc.asyncProperty(
+          fc.stringMatching(/^[a-zA-Z][a-zA-Z0-9 ]{0,15}$/),
+          localPartArb,
+          domainArb,
+          tldArb,
+          wsArb,
+          wsArb,
+          async (name, local, domain, tld, leadWs, trailWs) => {
+            const wrapper = mount(TheContactForm, mountOptions);
+            const nameInput = wrapper.find('input[id="name"]');
+            const emailInput = wrapper.find('input[id="email"]');
+
+            await nameInput.setValue(`${leadWs}${name}${trailWs}`);
+            await nameInput.trigger("blur");
+            await emailInput.setValue(
+              `${leadWs}${local}@${domain}.${tld}${trailWs}`,
+            );
+            await emailInput.trigger("blur");
+
+            expect(nameInput.classes()).not.toContain("is-danger");
+            expect(emailInput.classes()).not.toContain("is-danger");
+
+            wrapper.unmount();
+          },
+        ),
+        { numRuns: 20 },
+      );
+
+      await fc.assert(
+        fc.asyncProperty(
+          fc.stringMatching(/^[ \t\n\r]*$/),
+          fc.string({ maxLength: 20 }).filter((s) => !s.includes("@")),
+          async (blankName, noAtEmail) => {
+            mockFetch.mockReset();
+            const wrapper = mount(TheContactForm, mountOptions);
+            const nameInput = wrapper.find('input[id="name"]');
+            const emailInput = wrapper.find('input[id="email"]');
+
+            await nameInput.setValue(blankName);
+            await nameInput.trigger("blur");
+            await emailInput.setValue(noAtEmail);
+            await emailInput.trigger("blur");
+
+            expect(nameInput.classes()).toContain("is-danger");
+            expect(emailInput.classes()).toContain("is-danger");
+
+            await wrapper.find("button.button--contact").trigger("click");
+            expect(mockFetch).not.toHaveBeenCalled();
+
+            wrapper.unmount();
+          },
+        ),
+        { numRuns: 20 },
+      );
+    });
   });
 });
