@@ -89,8 +89,6 @@ async function startNuxtServer() {
       env: {
         ...process.env,
         NITRO_PRESET: "node-server",
-        ENABLE_CV_LIVE_PREVIEW: "true",
-        NUXT_PUBLIC_ENABLE_CV_LIVE_PREVIEW: "true",
       },
       stdio: "inherit",
     });
@@ -105,8 +103,6 @@ async function startNuxtServer() {
       PORT: String(port),
       NITRO_PORT: String(port),
       HOST: "127.0.0.1",
-      ENABLE_CV_LIVE_PREVIEW: "true",
-      NUXT_PUBLIC_ENABLE_CV_LIVE_PREVIEW: "true",
     },
     stdio: "pipe",
   });

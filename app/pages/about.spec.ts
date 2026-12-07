@@ -4,18 +4,10 @@ import { ref } from "vue";
 import AboutPage from "./about.vue";
 import UILazyImage from "~/components/UI/LazyImage.vue";
 
-const mockRuntimeConfig = {
-  public: {
-    enableCvLivePreview: true,
-    enableAboutBgQualityFix: true,
-  },
-};
-
 vi.mock("#app", async (importOriginal) => {
   const actual = await importOriginal<typeof import("#app")>();
   return {
     ...actual,
-    useRuntimeConfig: vi.fn(() => mockRuntimeConfig),
     useAsyncData: vi.fn().mockReturnValue({
       data: ref({
         acf: {
@@ -60,8 +52,6 @@ vi.mock("#app", async (importOriginal) => {
 
 describe("About Page", () => {
   it("renders async fetched about section content", async () => {
-    mockRuntimeConfig.public.enableCvLivePreview = true;
-    mockRuntimeConfig.public.enableAboutBgQualityFix = true;
     const wrapper = await mountSuspended(AboutPage);
     expect(wrapper.text()).toContain("Mocked About Me Title");
     expect(wrapper.text()).toContain("About Section Title");
@@ -71,8 +61,6 @@ describe("About Page", () => {
   });
 
   it("contains a CV download link with secure attributes (noopener noreferrer)", async () => {
-    mockRuntimeConfig.public.enableCvLivePreview = true;
-    mockRuntimeConfig.public.enableAboutBgQualityFix = true;
     const wrapper = await mountSuspended(AboutPage);
     const link = wrapper.find("a.link");
     expect(link.exists()).toBe(true);
@@ -82,8 +70,6 @@ describe("About Page", () => {
   });
 
   it("renders live scrollable CV preview image and container by default", async () => {
-    mockRuntimeConfig.public.enableCvLivePreview = true;
-    mockRuntimeConfig.public.enableAboutBgQualityFix = true;
     const wrapper = await mountSuspended(AboutPage);
     const container = wrapper.find(".cv-preview__container");
     expect(container.exists()).toBe(true);
@@ -104,24 +90,8 @@ describe("About Page", () => {
     expect(source.attributes("type")).toBe("image/webp");
   });
 
-  it("hides live CV preview when enableCvLivePreview is false", async () => {
-    mockRuntimeConfig.public.enableCvLivePreview = false;
-    mockRuntimeConfig.public.enableAboutBgQualityFix = true;
+  it("applies high-quality bounded background styling and omits low-res mobile override", async () => {
     const wrapper = await mountSuspended(AboutPage);
-    const container = wrapper.find(".cv-preview__container");
-    expect(container.exists()).toBe(false);
-    const link = wrapper.find("a.link");
-    expect(link.exists()).toBe(true);
-    expect(link.attributes("href")).toBe("/NunziellaSalluce-CV.pdf");
-  });
-
-  it("applies high-quality bounded background styling and omits low-res mobile override when enableAboutBgQualityFix is true", async () => {
-    mockRuntimeConfig.public.enableCvLivePreview = true;
-    mockRuntimeConfig.public.enableAboutBgQualityFix = true;
-    const wrapper = await mountSuspended(AboutPage);
-
-    const root = wrapper.find(".about");
-    expect(root.classes()).toContain("about--bg-quality-fix");
 
     const lazyImage = wrapper.findComponent(UILazyImage);
     expect(lazyImage.exists()).toBe(true);
@@ -129,23 +99,5 @@ describe("About Page", () => {
     expect(lazyImage.props("lazyload")).toBe(false);
     expect(lazyImage.props("positionMobile")).toBe("center-right");
     expect(lazyImage.props("imageMobile")).toBeUndefined();
-  });
-
-  it("falls back to legacy mobile image and full-height layout when enableAboutBgQualityFix is false", async () => {
-    mockRuntimeConfig.public.enableCvLivePreview = true;
-    mockRuntimeConfig.public.enableAboutBgQualityFix = false;
-    const wrapper = await mountSuspended(AboutPage);
-
-    const root = wrapper.find(".about");
-    expect(root.classes()).not.toContain("about--bg-quality-fix");
-
-    const lazyImage = wrapper.findComponent(UILazyImage);
-    expect(lazyImage.exists()).toBe(true);
-    expect(lazyImage.props("highQuality")).toBe(false);
-    expect(lazyImage.props("lazyload")).toBe(true);
-    expect(lazyImage.props("positionMobile")).toBe("right");
-    expect(lazyImage.props("imageMobile")).toEqual(
-      expect.objectContaining({ url: "https://example.com/mobile.jpg" }),
-    );
   });
 });

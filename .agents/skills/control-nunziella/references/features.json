@@ -17,7 +17,7 @@
       "route": "/about",
       "feature": "About & CV live preview",
       "source": "app/pages/about.vue",
-      "reach": "Navigate to /about; renders WordPress page 310, CV image preview gated by enableCvLivePreview, and PDF download link.",
+      "reach": "Navigate to /about; renders WordPress page 310, CV image preview, and PDF download link.",
       "actions": ["Scroll CV preview", "Download CV PDF"],
       "verify": "node tools/control-nunziella.mjs request GET /about --contains \"about\" && node tools/control-nunziella.mjs browse --path /about --record"
     },

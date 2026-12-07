@@ -86,8 +86,6 @@ async function startNuxtServer() {
     env: {
       ...process.env,
       NITRO_PRESET: "node-server",
-      ENABLE_ABOUT_BG_QUALITY_FIX: "true",
-      NUXT_PUBLIC_ENABLE_ABOUT_BG_QUALITY_FIX: "true",
     },
     stdio: "inherit",
   });
@@ -101,8 +99,6 @@ async function startNuxtServer() {
       PORT: String(port),
       NITRO_PORT: String(port),
       HOST: "127.0.0.1",
-      ENABLE_ABOUT_BG_QUALITY_FIX: "true",
-      NUXT_PUBLIC_ENABLE_ABOUT_BG_QUALITY_FIX: "true",
     },
     stdio: "pipe",
   });
@@ -173,7 +169,6 @@ async function runVisualTest() {
       const bgRect = bgBox ? bgBox.getBoundingClientRect() : null;
       const imgCs = img ? getComputedStyle(img) : null;
       return {
-        hasFixClass: Boolean(root?.classList.contains("about--bg-quality-fix")),
         rootHeight: rootRect ? Math.round(rootRect.height) : 0,
         bgHeight: bgRect ? Math.round(bgRect.height) : 0,
         naturalWidth: img ? img.naturalWidth : 0,
@@ -186,10 +181,6 @@ async function runVisualTest() {
     });
 
     console.log("Desktop state:", JSON.stringify(desktopState, null, 2));
-    assert(
-      desktopState.hasFixClass,
-      "Desktop .about missing about--bg-quality-fix",
-    );
     assert(
       desktopState.naturalWidth >= 1600 && desktopState.naturalHeight >= 1000,
       `Desktop natural dimensions too low: ${desktopState.naturalWidth}x${desktopState.naturalHeight}`,
@@ -274,7 +265,6 @@ async function runVisualTest() {
       const bgRect = bgBox ? bgBox.getBoundingClientRect() : null;
       const imgCs = img ? getComputedStyle(img) : null;
       return {
-        hasFixClass: Boolean(root?.classList.contains("about--bg-quality-fix")),
         rootHeight: rootRect ? Math.round(rootRect.height) : 0,
         bgHeight: bgRect ? Math.round(bgRect.height) : 0,
         naturalWidth: img ? img.naturalWidth : 0,
@@ -287,10 +277,6 @@ async function runVisualTest() {
     });
 
     console.log("Mobile state:", JSON.stringify(mobileState, null, 2));
-    assert(
-      mobileState.hasFixClass,
-      "Mobile .about missing about--bg-quality-fix",
-    );
     assert(
       mobileState.naturalWidth >= 1600 && mobileState.naturalHeight >= 1000,
       `Mobile natural dimensions too low: ${mobileState.naturalWidth}x${mobileState.naturalHeight}`,

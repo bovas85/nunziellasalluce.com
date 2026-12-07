@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useAsyncData, useRuntimeConfig } from "#app";
+import { useAsyncData } from "#app";
 import { useHead } from "#imports";
 import Config from "@/assets/config";
 import { computed } from "vue";
@@ -9,15 +9,6 @@ defineOptions({ name: "AboutPage" });
 
 useHead({
   title: "About Me",
-});
-
-const config = useRuntimeConfig();
-const enableCvLivePreview = computed(
-  () => config.public?.enableCvLivePreview !== false,
-);
-const enableAboutBgQualityFix = computed(() => {
-  const flag = config.public?.enableAboutBgQualityFix as unknown;
-  return flag !== false && flag !== "false";
 });
 
 const { data } = await useAsyncData(
@@ -37,22 +28,15 @@ const aboutPage = computed(
 </script>
 
 <template>
-  <div
-    v-if="aboutPage"
-    class="about"
-    :class="{ 'about--bg-quality-fix': enableAboutBgQualityFix }"
-  >
+  <div v-if="aboutPage" class="about">
     <UILazyImage
       class="image"
       :image="aboutPage.about.desktop_image"
       :hover="false"
       position="right"
-      :position-mobile="enableAboutBgQualityFix ? 'center-right' : 'right'"
-      :image-mobile="
-        enableAboutBgQualityFix ? undefined : aboutPage.about.mobile_image
-      "
-      :high-quality="enableAboutBgQualityFix"
-      :lazyload="!enableAboutBgQualityFix"
+      position-mobile="center-right"
+      high-quality
+      :lazyload="false"
       home
     />
     <div v-if="aboutPage" class="container">
@@ -70,7 +54,7 @@ const aboutPage = computed(
       <p>
         {{ aboutPage.skills.body }}
       </p>
-      <div v-if="enableCvLivePreview" class="cv-preview">
+      <div class="cv-preview">
         <h3 class="cv-preview__title">Curriculum Vitae</h3>
         <div
           class="cv-preview__container"
@@ -138,47 +122,40 @@ const aboutPage = computed(
 
   .image {
     position: absolute;
-    inset: 0;
+    inset: 0 0 auto;
     width: 100%;
-    height: 100%;
+    height: clamp(520px, 82vh, 760px);
+    height: clamp(520px, 82svh, 760px);
+    max-height: 100%;
+    overflow: hidden;
     z-index: -1;
-  }
 
-  &.about--bg-quality-fix {
-    .image {
-      inset: 0 0 auto;
-      height: clamp(520px, 82vh, 760px);
-      height: clamp(520px, 82svh, 760px);
+    @include media(md) {
+      height: 100vh;
+      height: 100svh;
       max-height: 100%;
-      overflow: hidden;
+    }
+
+    &::after {
+      content: "";
+      position: absolute;
+      inset: auto 0 0;
+      height: 28%;
+      background: linear-gradient(
+        to bottom,
+        rgb(145 117 77 / 0%) 0%,
+        #91754d 100%
+      );
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    :deep(img) {
+      object-position: 75% center;
 
       @include media(md) {
-        height: 100vh;
-        height: 100svh;
-        max-height: 100%;
-      }
-
-      &::after {
-        content: "";
-        position: absolute;
-        inset: auto 0 0;
-        height: 28%;
-        background: linear-gradient(
-          to bottom,
-          rgb(145 117 77 / 0%) 0%,
-          #91754d 100%
-        );
-        pointer-events: none;
-        z-index: 1;
-      }
-
-      :deep(img) {
-        object-position: 75% center;
-
-        @include media(md) {
-          object-position: right center;
-          animation: none;
-        }
+        object-position: right center;
+        animation: none;
       }
     }
   }
