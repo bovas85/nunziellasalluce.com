@@ -1,11 +1,10 @@
-// @vitest-environment node
 import { execFile } from "node:child_process";
 import http from "node:http";
 import path from "node:path";
 import { promisify } from "node:util";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { normalizeOrigin, parseCliArgs } from "./control-nunziella.mjs";
+import { normalizeOrigin, parseCliArgs } from "./control-nunziella-helpers.mjs";
 
 const execFileAsync = promisify(execFile);
 const CLI_PATH = path.resolve("tools/control-nunziella.mjs");
@@ -185,6 +184,27 @@ describe("control-nunziella CLI", () => {
             `--${key}=${val}`,
             positional,
           ]);
+          expect(parsed.command).toBe("request");
+          expect(parsed.flags[key]).toBe(val);
+          expect(parsed.positionals).toEqual([positional]);
+        }),
+        { numRuns: 100 },
+      );
+    });
+
+    it("parseCliArgs binds space-separated values for non-boolean flags", () => {
+      const nonBoolKeyArb = fc
+        .stringMatching(/^[a-z][a-z0-9-]{0,12}$/)
+        .filter(
+          (k) =>
+            !["json", "record", "mobile", "check", "live", "help"].includes(k),
+        );
+      const valArb = fc.stringMatching(/^[a-zA-Z0-9./][a-zA-Z0-9._:/-]{0,19}$/);
+      const posArb = fc.stringMatching(/^[a-z0-9/]{1,12}$/);
+
+      fc.assert(
+        fc.property(nonBoolKeyArb, valArb, posArb, (key, val, positional) => {
+          const parsed = parseCliArgs(["request", `--${key}`, val, positional]);
           expect(parsed.command).toBe("request");
           expect(parsed.flags[key]).toBe(val);
           expect(parsed.positionals).toEqual([positional]);

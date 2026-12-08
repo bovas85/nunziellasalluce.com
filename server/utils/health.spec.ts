@@ -87,4 +87,14 @@ describe("server/utils/health", () => {
       { numRuns: 30 },
     );
   });
+
+  it("getHealthReport falls back to git metadata when env commit SHAs are unset", () => {
+    vi.stubEnv("CF_PAGES_COMMIT_SHA", "");
+    vi.stubEnv("GITHUB_SHA", "");
+    const report = getHealthReport();
+    expect(report.ok).toBe(true);
+    expect(report.status).toBe("healthy");
+    expect(report.commitSha).toMatch(/^[0-9a-f]{40}$|^unknown$/);
+    expect(report.commit.message.length).toBeGreaterThan(0);
+  });
 });
