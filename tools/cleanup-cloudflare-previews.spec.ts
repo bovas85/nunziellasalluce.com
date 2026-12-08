@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import * as fc from "fast-check";
 import {
   isOrphanPreviewKv,
   isOrphanPreviewWorker,
@@ -169,5 +170,89 @@ describe("cleanup-cloudflare-previews", () => {
       deletedKvs: [],
     });
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  describe("property-based production protection and PR preview naming invariants", () => {
+    it("never marks production or -prod resources as orphaned across arbitrary keepPrs sets", () => {
+      fc.assert(
+        fc.property(
+          fc.array(fc.integer({ min: 1, max: 99999 }), { maxLength: 10 }),
+          fc.stringMatching(/^[a-z0-9-]{1,20}$/),
+          (keepList, prefix) => {
+            const keepPrs = new Set(keepList);
+            expect(isOrphanPreviewWorker(PROD_WORKER_NAME, keepPrs)).toBe(
+              false,
+            );
+            expect(isOrphanPreviewWorker(`${prefix}-prod`, keepPrs)).toBe(
+              false,
+            );
+            expect(
+              isOrphanPreviewWorker(`${prefix}-prod-${prefix}`, keepPrs),
+            ).toBe(false);
+            expect(isOrphanPreviewKv(PROD_KV_TITLE, keepPrs)).toBe(false);
+            expect(isOrphanPreviewKv(`${prefix}-prod`, keepPrs)).toBe(false);
+          },
+        ),
+        { numRuns: 150 },
+      );
+    });
+
+    it("previewNamesForPr pairs deterministically with isOrphanPreviewWorker and isOrphanPreviewKv", () => {
+      fc.assert(
+        fc.property(
+          fc.integer({ min: 1, max: 100000 }),
+          fc.array(fc.integer({ min: 1, max: 100000 }), { maxLength: 10 }),
+          (prNum, keepList) => {
+            const keepPrs = new Set(keepList);
+            const { workerName, kvTitle } = previewNamesForPr(prNum);
+            const expectedOrphan = !keepPrs.has(prNum);
+
+            expect(isOrphanPreviewWorker(workerName, keepPrs)).toBe(
+              expectedOrphan,
+            );
+            expect(isOrphanPreviewKv(kvTitle, keepPrs)).toBe(expectedOrphan);
+          },
+        ),
+        { numRuns: 150 },
+      );
+    });
+
+    it("parseArgs validates positive PR numbers and comma-separated keep-pr lists", () => {
+      fc.assert(
+        fc.property(
+          fc.integer({ min: 1, max: 99999 }),
+          fc.array(fc.integer({ min: 1, max: 99999 }), {
+            minLength: 1,
+            maxLength: 5,
+          }),
+          fc.boolean(),
+          (pr, keepIds, apply) => {
+            const argv = [
+              "--pr",
+              String(pr),
+              "--keep-pr",
+              keepIds.join(", "),
+              ...(apply ? ["--apply"] : []),
+            ];
+            const parsed = parseArgs(argv);
+            expect(parsed.pr).toBe(pr);
+            expect(parsed.apply).toBe(apply);
+            for (const id of keepIds) {
+              expect(parsed.keepPrs.has(id)).toBe(true);
+            }
+          },
+        ),
+        { numRuns: 80 },
+      );
+
+      fc.assert(
+        fc.property(fc.integer({ min: -1000, max: 0 }), (badPr) => {
+          expect(() => parseArgs(["--pr", String(badPr)])).toThrow(
+            /Invalid --pr/,
+          );
+        }),
+        { numRuns: 50 },
+      );
+    });
   });
 });

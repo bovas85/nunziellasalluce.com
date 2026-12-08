@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import * as fc from "fast-check";
 import type { H3Event } from "h3";
 import { AUTH_COOKIE_NAME, getCaseStudyPassword, hashSecret } from "./auth";
 
@@ -63,5 +64,49 @@ describe("server/utils/auth", () => {
     delete process.env.NUXT_CASE_STUDY_PASSWORD;
     const password = getCaseStudyPassword();
     expect(password).toBe("");
+  });
+
+  describe("property-based invariants", () => {
+    it("hashSecret always produces a deterministic 64-char lowercase SHA-256 hex digest", async () => {
+      await fc.assert(
+        fc.asyncProperty(fc.string(), async (secret) => {
+          const digestA = await hashSecret(secret);
+          const digestB = await hashSecret(secret);
+          expect(digestA).toMatch(/^[0-9a-f]{64}$/);
+          expect(digestA).toBe(digestB);
+        }),
+        { numRuns: 50 },
+      );
+    });
+
+    it("hashSecret distinguishes distinct secret strings", async () => {
+      await fc.assert(
+        fc.asyncProperty(fc.string(), fc.string(), async (a, b) => {
+          fc.pre(a !== b);
+          const [ha, hb] = await Promise.all([hashSecret(a), hashSecret(b)]);
+          expect(ha).not.toBe(hb);
+        }),
+        { numRuns: 50 },
+      );
+    });
+
+    it("getCaseStudyPassword prioritizes non-empty Cloudflare env binding over process.env", () => {
+      fc.assert(
+        fc.property(
+          fc.string({ minLength: 1 }),
+          fc.string(),
+          (cfPassword, envPassword) => {
+            process.env.CASE_STUDY_PASSWORD = envPassword;
+            const event = {
+              context: {
+                cloudflare: { env: { CASE_STUDY_PASSWORD: cfPassword } },
+              },
+            } as unknown as H3Event;
+            expect(getCaseStudyPassword(event)).toBe(cfPassword);
+          },
+        ),
+        { numRuns: 50 },
+      );
+    });
   });
 });

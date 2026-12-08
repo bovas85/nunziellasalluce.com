@@ -2,7 +2,9 @@ import { execFile } from "node:child_process";
 import http from "node:http";
 import path from "node:path";
 import { promisify } from "node:util";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { normalizeOrigin, parseCliArgs } from "./control-nunziella-helpers.mjs";
 
 const execFileAsync = promisify(execFile);
 const CLI_PATH = path.resolve("tools/control-nunziella.mjs");
@@ -115,5 +117,100 @@ describe("control-nunziella CLI", () => {
     expect(parsed.ok).toBe(true);
     expect(parsed.mode).toBe("isolated-dry-run");
     expect(parsed.restoredCount).toBeGreaterThan(0);
+  });
+
+  describe("property-based CLI and origin normalization invariants", () => {
+    it("normalizeOrigin strips a trailing slash and falls back to localhost for empty inputs", () => {
+      expect(normalizeOrigin("")).toBe("http://127.0.0.1:3000");
+      expect(normalizeOrigin(undefined)).toBe("http://127.0.0.1:3000");
+
+      fc.assert(
+        fc.property(
+          fc.webUrl().map((url) => url.replace(/\/+$/, "")),
+          fc.boolean(),
+          (baseOrigin, withTrailingSlash) => {
+            const input = withTrailingSlash ? `${baseOrigin}/` : baseOrigin;
+            const normalized = normalizeOrigin(input);
+            expect(normalized).toBe(baseOrigin);
+            expect(normalizeOrigin(normalized)).toBe(normalized);
+          },
+        ),
+        { numRuns: 100 },
+      );
+    });
+
+    it("parseCliArgs never lets boolean flags consume following positional arguments", () => {
+      const booleanFlags = [
+        "json",
+        "record",
+        "mobile",
+        "check",
+        "live",
+        "help",
+      ];
+      const tokenArb = fc.stringMatching(
+        /^[a-zA-Z0-9./][a-zA-Z0-9._/-]{0,15}$/,
+      );
+
+      fc.assert(
+        fc.property(
+          tokenArb,
+          fc.constantFrom(...booleanFlags),
+          fc.array(tokenArb, { minLength: 1, maxLength: 4 }),
+          (cmd, boolFlag, extraPositionals) => {
+            const parsed = parseCliArgs([
+              cmd,
+              `--${boolFlag}`,
+              ...extraPositionals,
+            ]);
+            expect(parsed.command).toBe(cmd);
+            expect(parsed.flags[boolFlag]).toBe(true);
+            expect(parsed.positionals).toEqual(extraPositionals);
+          },
+        ),
+        { numRuns: 100 },
+      );
+    });
+
+    it("parseCliArgs parses --key=value flags without consuming subsequent positionals", () => {
+      const keyArb = fc.stringMatching(/^[a-z][a-z0-9-]{0,12}$/);
+      const valArb = fc.stringMatching(/^[a-zA-Z0-9._:/-]{1,20}$/);
+      const posArb = fc.stringMatching(/^[a-z0-9/]{1,12}$/);
+
+      fc.assert(
+        fc.property(keyArb, valArb, posArb, (key, val, positional) => {
+          const parsed = parseCliArgs([
+            "request",
+            `--${key}=${val}`,
+            positional,
+          ]);
+          expect(parsed.command).toBe("request");
+          expect(parsed.flags[key]).toBe(val);
+          expect(parsed.positionals).toEqual([positional]);
+        }),
+        { numRuns: 100 },
+      );
+    });
+
+    it("parseCliArgs binds space-separated values for non-boolean flags", () => {
+      const nonBoolKeyArb = fc
+        .stringMatching(/^[a-z][a-z0-9-]{0,12}$/)
+        .filter(
+          (k) =>
+            !["json", "record", "mobile", "check", "live", "help"].includes(k),
+        );
+      const valArb = fc.stringMatching(/^[a-zA-Z0-9./][a-zA-Z0-9._:/-]{0,19}$/);
+      const posArb = fc.stringMatching(/^[a-z0-9/]{1,12}$/);
+
+      fc.assert(
+        fc.property(nonBoolKeyArb, valArb, posArb, (key, val, positional) => {
+          const parsed = parseCliArgs(["request", `--${key}`, val, positional]);
+          expect(parsed.command).toBe("request");
+          expect(parsed.flags[key]).toBe(val);
+          expect(parsed.positionals).toEqual([positional]);
+        }),
+        { numRuns: 100 },
+      );
+    });
   });
 });

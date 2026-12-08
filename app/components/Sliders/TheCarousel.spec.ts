@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { mount } from "@vue/test-utils";
+import * as fc from "fast-check";
 import TheCarousel from "./TheCarousel.vue";
 import { Swiper } from "swiper/vue";
 import type { Project, WPImage } from "~/types/acf";
@@ -235,6 +236,42 @@ describe("TheCarousel", () => {
       handlers.transitionEnd();
       await wrapper.vm.$nextTick();
       expect(container.classes()).not.toContain("is-swiping");
+    });
+
+    it("normalizes project slugs to leading-slash routes across arbitrary slugs", async () => {
+      await fc.assert(
+        fc.asyncProperty(
+          fc.stringMatching(/^[a-z0-9][a-z0-9-]{0,24}$/),
+          fc.boolean(),
+          async (baseSlug, hasLeadingSlash) => {
+            mockPush.mockReset();
+            const rawSlug = hasLeadingSlash ? `/${baseSlug}` : baseSlug;
+            const project = {
+              id: 1,
+              slug: rawSlug,
+              acf: {
+                category: "Design",
+                hero: {
+                  title: "Title",
+                  desktop_bg: mockImage,
+                  mobile_bg: mockImage,
+                },
+                product: {},
+              },
+            } as unknown as Project;
+
+            const wrapper = mount(TheCarousel, {
+              ...mountOptions,
+              props: { data: [project] },
+            });
+
+            await wrapper.find(".slide-content").trigger("click");
+            expect(mockPush).toHaveBeenCalledWith(`/${baseSlug}`);
+            wrapper.unmount();
+          },
+        ),
+        { numRuns: 20 },
+      );
     });
   });
 });

@@ -12,6 +12,13 @@ import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  DEFAULT_LOCAL_ORIGIN,
+  normalizeOrigin,
+  parseCliArgs,
+} from "./control-nunziella-helpers.mjs";
+
+export { normalizeOrigin, parseCliArgs };
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -23,53 +30,7 @@ const FEATURES_PATH = path.join(
 const AUTOPILOT_DIR = path.join(ROOT_DIR, ".autopilot");
 const COOKIES_PATH = path.join(AUTOPILOT_DIR, "cookies.json");
 const DEV_ORIGIN_PATH = path.join(AUTOPILOT_DIR, "dev.origin");
-const DEFAULT_LOCAL_ORIGIN = "http://127.0.0.1:3000";
 const DEFAULT_PROD_ORIGIN = "https://nunziellasalluce.com";
-
-const BOOLEAN_FLAGS = new Set([
-  "json",
-  "record",
-  "mobile",
-  "check",
-  "live",
-  "help",
-]);
-
-export function parseCliArgs(argv) {
-  const positionals = [];
-  const flags = {};
-
-  for (let i = 0; i < argv.length; i += 1) {
-    const arg = argv[i];
-    if (arg.startsWith("--")) {
-      const eqIdx = arg.indexOf("=");
-      if (eqIdx !== -1) {
-        flags[arg.slice(2, eqIdx)] = arg.slice(eqIdx + 1);
-      } else {
-        const key = arg.slice(2);
-        const next = argv[i + 1];
-        if (
-          !BOOLEAN_FLAGS.has(key) &&
-          next !== undefined &&
-          !next.startsWith("--")
-        ) {
-          flags[key] = next;
-          i += 1;
-        } else {
-          flags[key] = true;
-        }
-      }
-    } else {
-      positionals.push(arg);
-    }
-  }
-
-  return {
-    command: positionals[0] || "help",
-    positionals: positionals.slice(1),
-    flags,
-  };
-}
 
 function outputResult(payload, asJson, humanLines) {
   if (asJson) {
@@ -181,10 +142,6 @@ function readCookiesStore() {
 function writeCookiesStore(store) {
   fs.mkdirSync(AUTOPILOT_DIR, { recursive: true });
   fs.writeFileSync(COOKIES_PATH, JSON.stringify(store, null, 2));
-}
-
-function normalizeOrigin(origin) {
-  return String(origin || DEFAULT_LOCAL_ORIGIN).replace(/\/$/, "");
 }
 
 function resolveLocalOrigin(explicitOrigin) {

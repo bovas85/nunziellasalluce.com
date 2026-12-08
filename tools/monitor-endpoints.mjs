@@ -94,8 +94,9 @@ export const DEFAULT_TARGETS = [
   },
 ];
 
-function parseIntWithMin(raw, fallback, min = 0) {
-  const parsed = Number.parseInt(String(raw ?? ""), 10);
+export function parseIntWithMin(raw, fallback, min = 0) {
+  if (typeof raw !== "string" && typeof raw !== "number") return fallback;
+  const parsed = Number.parseInt(String(raw), 10);
   return Number.isFinite(parsed) && parsed >= min ? parsed : fallback;
 }
 
