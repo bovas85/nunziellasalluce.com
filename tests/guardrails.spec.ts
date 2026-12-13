@@ -41,8 +41,23 @@ const NETLIFY_CLAIM_PATTERNS = [
   /netlify\.com/i,
 ];
 
-function readRepoFile(relativePath: string): string {
-  return fs.readFileSync(path.join(REPO_ROOT, relativePath), "utf8");
+const STATIC_FILES = {
+  alchemy: path.join(REPO_ROOT, "alchemy.run.ts"),
+  deployWorkflow: path.join(
+    REPO_ROOT,
+    ".github/workflows/deploy-cloudflare.yml",
+  ),
+  packageJson: path.join(REPO_ROOT, "package.json"),
+  whyDoc: path.join(REPO_ROOT, "why/hosting-and-auth.md"),
+  hostsJson: path.join(REPO_ROOT, "hosts.json"),
+  netlifyToml: path.join(REPO_ROOT, "netlify.toml"),
+  netlifyDir: path.join(REPO_ROOT, ".netlify"),
+} as const;
+
+type StaticFileKey = keyof typeof STATIC_FILES;
+
+function readRepoFile(key: StaticFileKey): string {
+  return fs.readFileSync(STATIC_FILES[key], "utf8");
 }
 
 function assertNoRawSecrets(content: string, label: string): void {
@@ -55,11 +70,9 @@ function assertNoRawSecrets(content: string, label: string): void {
 
 describe("factory guardrails", () => {
   it("targets Cloudflare Workers via Alchemy rather than Netlify", () => {
-    const alchemyConfig = readRepoFile("alchemy.run.ts");
-    const deployWorkflow = readRepoFile(
-      ".github/workflows/deploy-cloudflare.yml",
-    );
-    const packageJson = JSON.parse(readRepoFile("package.json")) as {
+    const alchemyConfig = readRepoFile("alchemy");
+    const deployWorkflow = readRepoFile("deployWorkflow");
+    const packageJson = JSON.parse(readRepoFile("packageJson")) as {
       dependencies?: Record<string, string>;
       devDependencies?: Record<string, string>;
       scripts?: Record<string, string>;
@@ -74,8 +87,8 @@ describe("factory guardrails", () => {
     expect(deployWorkflow).toContain("yarn alchemy deploy");
     expect(deployWorkflow).not.toMatch(/netlify/i);
 
-    expect(fs.existsSync(path.join(REPO_ROOT, "netlify.toml"))).toBe(false);
-    expect(fs.existsSync(path.join(REPO_ROOT, ".netlify"))).toBe(false);
+    expect(fs.existsSync(STATIC_FILES.netlifyToml)).toBe(false);
+    expect(fs.existsSync(STATIC_FILES.netlifyDir)).toBe(false);
 
     const allDeps = {
       ...packageJson.dependencies,
@@ -91,9 +104,9 @@ describe("factory guardrails", () => {
 
   it("documents Cloudflare hosting, edge auth, and dual-viewport visual checks in why/hosting-and-auth.md", () => {
     const relPath = "why/hosting-and-auth.md";
-    expect(fs.existsSync(path.join(REPO_ROOT, relPath))).toBe(true);
+    expect(fs.existsSync(STATIC_FILES.whyDoc)).toBe(true);
 
-    const doc = readRepoFile(relPath);
+    const doc = readRepoFile("whyDoc");
     const normalized = doc.replace(/\s+/g, " ").trim();
     expect(normalized.length).toBeGreaterThan(0);
     expect(doc).not.toContain("\u2014");
@@ -120,9 +133,9 @@ describe("factory guardrails", () => {
 
   it("validates hosts.json structure, HTTPS origins, and absence of secrets or Netlify hosts", () => {
     const relPath = "hosts.json";
-    expect(fs.existsSync(path.join(REPO_ROOT, relPath))).toBe(true);
+    expect(fs.existsSync(STATIC_FILES.hostsJson)).toBe(true);
 
-    const raw = readRepoFile(relPath);
+    const raw = readRepoFile("hostsJson");
     assertNoRawSecrets(raw, relPath);
     expect(raw.toLowerCase()).not.toContain("netlify");
 
