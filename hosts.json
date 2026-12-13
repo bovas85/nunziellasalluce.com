@@ -1,0 +1,64 @@
+{
+  "wordpressApi": {
+    "description": "Allowed HTTPS hosts for headless WordPress CMS content, Contact Form 7 submissions, and uptime probes.",
+    "hosts": [
+      {
+        "handle": "wp-nunziella",
+        "host": "nunziella.moustachedesign.fyi",
+        "origin": "https://nunziella.moustachedesign.fyi",
+        "basePath": "/wp-json",
+        "purpose": "Primary portfolio CMS, case studies, and Contact Form 7 REST proxy"
+      },
+      {
+        "handle": "wp-bike",
+        "host": "bike.moustachedesign.fyi",
+        "origin": "https://bike.moustachedesign.fyi",
+        "basePath": "/wp-json",
+        "purpose": "Monitored WordPress sibling host"
+      },
+      {
+        "handle": "wp-api",
+        "host": "api.moustachedesign.fyi",
+        "origin": "https://api.moustachedesign.fyi",
+        "basePath": "/wp-json",
+        "purpose": "Monitored WordPress API sibling host"
+      }
+    ]
+  },
+  "cloudflareDeployment": {
+    "description": "Allowed HTTPS hosts for Cloudflare Workers production, Alchemy deploy previews, and Cloudflare API management.",
+    "hosts": [
+      {
+        "handle": "prod-primary",
+        "host": "nunziellasalluce.com",
+        "origin": "https://nunziellasalluce.com",
+        "purpose": "Production custom domain routed to the Cloudflare Worker"
+      },
+      {
+        "handle": "prod-www",
+        "host": "www.nunziellasalluce.com",
+        "origin": "https://www.nunziellasalluce.com",
+        "purpose": "Production www alias routed to the Cloudflare Worker"
+      },
+      {
+        "handle": "prod-worker-fallback",
+        "host": "nunziellasalluce-nunziellasall6vkqibl253uw4fwqtcyeuiwu.nunziellasalluce.workers.dev",
+        "origin": "https://nunziellasalluce-nunziellasall6vkqibl253uw4fwqtcyeuiwu.nunziellasalluce.workers.dev",
+        "purpose": "Pinned production Cloudflare Worker fallback URL"
+      },
+      {
+        "handle": "preview-workers",
+        "hostPattern": "*.nunziellasalluce.workers.dev",
+        "scheme": "https",
+        "purpose": "Ephemeral PR and branch Alchemy deploy preview Workers"
+      },
+      {
+        "handle": "cloudflare-api",
+        "host": "api.cloudflare.com",
+        "origin": "https://api.cloudflare.com",
+        "basePath": "/client/v4",
+        "purpose": "Cloudflare REST API for Alchemy deployments, KV checks, and preview cleanup"
+      }
+    ]
+  }
+}
