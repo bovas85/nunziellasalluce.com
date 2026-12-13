@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { mountSuspended } from "@nuxt/test-utils/runtime";
 import { ref } from "vue";
 import * as fc from "fast-check";
@@ -151,6 +151,11 @@ describe("[work].vue — data fetch", () => {
     mockAuthData = { authenticated: false };
     mockRuntimeConfig = { public: { protectedCaseStudies: "" } };
     returnNullData = false;
+    vi.stubGlobal("$fetch", vi.fn().mockResolvedValue([]));
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
   it("fetches projects and renders the case-study wrapper when a matching project is found", async () => {
