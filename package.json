@@ -110,7 +110,7 @@
     "devalue": "^5.9.3",
     "seroval": "^1.6.2",
     "nuxt": "^4.6.4",
-    "vite": "8.3.5",
+    "vite": "8.3.7",
     "@vue/server-renderer": "^3.5.42",
     "tar": "^8.1.4"
   }
